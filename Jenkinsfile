@@ -78,55 +78,44 @@ pipeline {
             }
         }
 
-        stage('Deploy to Kubernetes') {
-            steps {
-                withCredentials([
-                    file(
-                        credentialsId: 'kubeconfig-minikube',
-                        variable: 'KUBECONFIG'
-                    )
-                ]) {
-                    sh '''
-                        set -e
+stage('Update GitOps Manifest') {
+    steps {
+        withCredentials([usernamePassword(
+            credentialsId: 'github-gitops-token',
+            usernameVariable: 'GITHUB_USER',
+            passwordVariable: 'GITHUB_TOKEN'
+        )]) {
+            sh '''
+                set -e
 
-                        echo "Deploying application to Minikube"
+                echo "Updating Kubernetes deployment manifest..."
 
-                        sed "s|IMAGE_PLACEHOLDER|$DOCKERHUB_USERNAME/$IMAGE_NAME:$IMAGE_TAG|g" \
-                            gitops/deployment.yaml | kubectl apply -f -
+                sed -i -E \
+                  "s|(^[[:space:]]*image: ).*|\\1$DOCKERHUB_USERNAME/$IMAGE_NAME:$IMAGE_TAG|" \
+                  gitops/deployment.yaml
 
-                        kubectl apply -f gitops/service.yaml
+                echo "Updated image:"
+                grep "image:" gitops/deployment.yaml
 
-                        kubectl rollout status deployment/cicd-demo \
-                            -n cicd --timeout=180s
+                git config user.name "Jenkins CI"
+                git config user.email "jenkins@localhost"
 
-                        echo "Kubernetes deployment completed"
-                    '''
-                }
-            }
+                git add gitops/deployment.yaml
+
+                if git diff --cached --quiet; then
+                    echo "No GitOps manifest changes to commit."
+                else
+                    git commit -m "Update application image to $IMAGE_TAG"
+
+                    echo "Pushing GitOps manifest to GitHub..."
+
+                    git -c http.extraheader="AUTHORIZATION: basic $(printf '%s' "$GITHUB_USER:$GITHUB_TOKEN" | base64 -w0)" push origin HEAD:main
+                fi
+
+                echo "GitOps manifest update completed."
+            '''
         }
-
-        stage('Verify Kubernetes Deployment') {
-            steps {
-                withCredentials([
-                    file(
-                        credentialsId: 'kubeconfig-minikube',
-                        variable: 'KUBECONFIG'
-                    )
-                ]) {
-                    sh '''
-                        set -e
-
-                        echo "Checking Kubernetes deployment"
-
-                        kubectl get deployments -n cicd
-                        kubectl get pods -n cicd
-                        kubectl get services -n cicd
-
-                        echo "Application deployment verified"
-                    '''
-                }
-            }
-        }
+    }
     }
 
     post {
