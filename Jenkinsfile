@@ -81,7 +81,7 @@ pipeline {
 stage('Update GitOps Manifest') {
     steps {
         withCredentials([usernamePassword(
-            credentialsId: 'github-gitops-token',
+            credentialsId: 'jenkins-gitops-token',
             usernameVariable: 'GITHUB_USER',
             passwordVariable: 'GITHUB_TOKEN'
         )]) {
