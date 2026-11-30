@@ -116,8 +116,8 @@ stage('Update GitOps Manifest') {
             '''
         }
     }
+}
     }
-
     post {
         success {
             echo 'CI/CD pipeline completed successfully!'
