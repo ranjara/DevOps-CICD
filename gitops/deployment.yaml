@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: cicd-demo
-          image: ranjara/cicd-demo:7987296
+          image: ranjara/cicd-demo:f19ebca
           imagePullPolicy: IfNotPresent
 
           ports:
